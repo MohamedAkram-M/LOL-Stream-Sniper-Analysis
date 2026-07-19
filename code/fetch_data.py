@@ -1,0 +1,54 @@
+import requests
+import csv
+import time
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+TOKEN = os.getenv("RIOT_TOKEN")
+
+headers = {"X-Riot-Token": TOKEN}
+
+streamers = [
+     {"name": "aly", "game_name": "00Cactus", "tag_line": "WLR", "continent": "europe"},
+]
+
+for streamer in streamers:
+    r = requests.get(
+        f"https://{streamer["continent"]}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/{streamer["game_name"]}/{streamer["tag_line"]}",
+        headers=headers,
+    )
+    puuid = r.json()["puuid"] #This adds puuid
+    time.sleep(1.3)
+
+    r = requests.get(
+        f"https://{streamer["continent"]}.api.riotgames.com/riot/account/v1/region/by-game/lol/by-puuid/{puuid}",
+        headers=headers,
+    )
+    region = r.json()["region"] #This region. There are two types region and continent yes
+    time.sleep(1.3)
+
+    with open("data/streamers.csv", "a", newline="") as file:
+        writer = csv.DictWriter(
+            file,
+            fieldnames=[
+                "name",
+                "game_name",
+                "tag_line",
+                "puuid",
+                "continent",
+                "region",
+            ],
+        )
+        writer.writerow(
+            {
+                "name": streamer["name"],
+                "game_name": streamer["game_name"],
+                "tag_line": streamer["tag_line"],
+                "puuid": puuid,
+                "continent": streamer["continent"],
+                "region": region,
+            }
+        )
+
+#Yes this needed cause the we get puuid from api calls, we need puuid for matchv5
