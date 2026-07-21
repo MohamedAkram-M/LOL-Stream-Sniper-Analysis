@@ -10,7 +10,7 @@ TOKEN = os.getenv("RIOT_TOKEN")
 headers = {"X-Riot-Token": TOKEN}
 
 
-def add_streamer(
+def add_streamer( #Fetches and adds streamer but whatever the fuh
     streamers: list,
 ):  # Takes list of dicts this formate -> {"name": "aly", "game_name": "00Cactus", "tag_line": "WLR", "continent": "europe"}
     for streamer in streamers:
@@ -53,6 +53,9 @@ def add_streamer(
                 }
             )
             print(f"+ Added {streamer["name"]}")
+
+def add_match(puuids: list):
+    pass
 
 
 # Yes this needed cause the we get puuid from api calls, we need puuid for matchv5
