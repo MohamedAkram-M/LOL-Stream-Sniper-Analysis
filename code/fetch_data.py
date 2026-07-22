@@ -10,7 +10,7 @@ TOKEN = os.getenv("RIOT_TOKEN")
 headers = {"X-Riot-Token": TOKEN}
 
 
-def add_streamer( #Fetches and adds streamer but whatever the fuh
+def add_streamer(  # Fetches and adds streamer but whatever the fuh
     streamers: list,
 ):  # Takes list of dicts this formate -> {"name": "aly", "game_name": "00Cactus", "tag_line": "WLR", "continent": "europe"}
     for streamer in streamers:
@@ -54,8 +54,23 @@ def add_streamer( #Fetches and adds streamer but whatever the fuh
             )
             print(f"+ Added {streamer["name"]}")
 
-def add_match(puuids: list):
-    pass
+
+def get_all_matchs(streamers: list):
+    for streamer in streamers:
+        with open(
+            f"data/all_matches/{streamer['name']}_matches.csv", "w", newline=""
+        ) as file:
+            writer = csv.DictWriter(file, fieldnames=["match_id"])
+            writer.writeheader()
+
+            r = requests.get(
+                f"https://{streamer['continent']}.api.riotgames.com/lol/match/v5/matches/by-puuid/{streamer['puuid']}/ids?start=0&count=100",
+                headers=headers,
+            )
+            matches = r.json()
+
+            for match in matches:
+                writer.writerow({"match_id": match})
 
 
 # Yes this needed cause the we get puuid from api calls, we need puuid for matchv5
