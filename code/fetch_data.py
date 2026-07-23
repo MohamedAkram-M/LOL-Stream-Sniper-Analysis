@@ -75,8 +75,6 @@ def get_all_matchs(streamers: list):
             for match in matches:
                 writer.writerow({"match_id": match})
 
-import asyncio
-import aiohttp
 
 async def get_match_details(session, match_id: str, continent: str, sem: asyncio.Semaphore):
     async with sem:
@@ -84,7 +82,8 @@ async def get_match_details(session, match_id: str, continent: str, sem: asyncio
         async with session.get(url, headers=headers) as r:
             print(f"[{r.status}] {match_id}")
 
-            if r.status == 429:
+            #Claude did the error handling
+            if r.status == 429: 
                 retry_after = int(r.headers.get("Retry-After", 5))
                 print(f"  -> rate limited, sleeping {retry_after}s")
                 await asyncio.sleep(retry_after)
@@ -99,6 +98,29 @@ async def get_match_details(session, match_id: str, continent: str, sem: asyncio
         await asyncio.sleep(1.2) 
         return data
 
+async def get_match_details(session, match_id: str, continent: str, sem: asyncio.Semaphore):
+    async with sem:
+        url = f"https://{continent}.api.riotgames.com/lol/match/v5/matches/{match_id}"
+        async with session.get(url, headers=headers) as r:
+            print(f"[{r.status}] {match_id}")
+
+            #Claude did the error handling
+            if r.status == 429: 
+                retry_after = int(r.headers.get("Retry-After", 5))
+                print(f"  -> rate limited, sleeping {retry_after}s")
+                await asyncio.sleep(retry_after)
+                return await get_match_details(session, match_id, continent, sem)
+
+            if r.status != 200:
+                print(f"  -> bad response, skipping {match_id}")
+                return None
+
+            data = await r.json()
+
+        await asyncio.sleep(1.2) 
+        return data
+
+
 async def get_soloq_matches(streamer: dict, matches: list):
     sem = asyncio.Semaphore(1) 
     async with aiohttp.ClientSession() as session:
@@ -107,23 +129,29 @@ async def get_soloq_matches(streamer: dict, matches: list):
 
         soloq_matches_details = [details for details in all_matches_detail if details.get("info", {}).get("queueId") == 420]
 
-        with open(f"data/played_with/{streamer['name']}_played_with.csv", "w", newline="") as file:
-            writer = csv.DictWriter(file, fieldnames=["player", "game_id"])
-            writer.writeheader()
-            for match in soloq_matches_details:
-                players = [player for player in match["metadata"]["participants"] if player != streamer["puuid"]]
-                for player in players:
-                    writer.writerow(
-                        {
-                            "player": player,
-                            "game_id": match["metadata"]["matchId"]
-                        }
-                    ) 
+        try:
+            with open(f"data/played_with/{streamer['name']}_played_with.csv", "w", newline="", encoding="utf-8") as file:
+                writer = csv.DictWriter(file, fieldnames=["player_name", "player_tag", "player_level", "puuid", "game_id"])
+                writer.writeheader()
+                for match in soloq_matches_details:
+                    for participant in match["info"]["participants"]:
+                        if participant["puuid"] == streamer["puuid"]:
+                            continue  # skip the streamer themselves
+
+                        writer.writerow({
+                            "player_name": participant["riotIdGameName"],
+                            "player_tag": participant["riotIdTagline"],
+                            "player_level": participant["summonerLevel"],
+                            "puuid": participant["puuid"],
+                            "game_id": match["metadata"]["matchId"],
+                        })
+        except UnicodeEncodeError:
+            pass
 
 
          
 
-    #Create session
+
     
 
 # Yes this needed cause the we get puuid from api calls, we need puuid for matchv5
